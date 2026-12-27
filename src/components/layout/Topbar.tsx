@@ -10,7 +10,6 @@ import {
 } from 'lucide-react';
 import { OllamaSettings } from '../../types';
 import { OllamaConnectionState } from '../ai/AISettingsModal';
-import { DEFAULT_GEMINI_MODEL } from '../../hooks/useAppStore';
 
 interface TopbarProps {
   breadcrumb: string;
@@ -38,7 +37,6 @@ export const Topbar: React.FC<TopbarProps> = ({
   onImportBackup,
 }) => {
   const fileRef = useRef<HTMLInputElement>(null);
-  const hasGemini = Boolean(aiSettings.geminiApiKey?.trim());
 
   return (
     <header className="sticky top-0 z-30 h-14 px-4 sm:px-6 border-b border-[#ecf0f1] dark:border-[#2e3238] bg-white/95 dark:bg-[#1c1e21]/95 backdrop-blur-sm flex items-center justify-between gap-3">
@@ -71,24 +69,24 @@ export const Topbar: React.FC<TopbarProps> = ({
           type="button"
           onClick={onOpenAISettings}
           className="h-8 px-2.5 rounded border border-[#e5e5e5] dark:border-[#34383f] hover:border-[#326ce5] text-xs font-medium text-[#444444] dark:text-[#d8dce0] inline-flex items-center gap-1.5 cursor-pointer"
-          title="Cài đặt AI (Gemini & Ollama)"
+          title="Cài đặt AI (Ollama API)"
         >
           <span
             className={`w-2 h-2 rounded-full ${
-              hasGemini
+              ollamaState === 'online'
                 ? 'bg-[#45670d] dark:bg-emerald-400'
-                : ollamaState === 'online'
-                ? 'bg-[#326ce5]'
-                : 'bg-[#bdc3c7]'
+                : ollamaState === 'checking'
+                ? 'bg-amber-400 animate-pulse'
+                : 'bg-[#e74c3c]'
             }`}
           />
           <Sparkles className="w-3.5 h-3.5 text-[#326ce5] hidden sm:block" />
-          <span className="font-mono text-[11px] max-w-[115px] truncate">
-            {hasGemini
-              ? aiSettings.geminiModel || DEFAULT_GEMINI_MODEL
-              : ollamaState === 'online'
-              ? 'Ollama'
-              : 'AI Settings'}
+          <span className="font-mono text-[11px] max-w-[140px] truncate">
+            {ollamaState === 'online'
+              ? aiSettings.selectedModel || 'Ollama Online'
+              : ollamaState === 'checking'
+              ? 'Đang nối Ollama...'
+              : 'Ollama Offline'}
           </span>
         </button>
 

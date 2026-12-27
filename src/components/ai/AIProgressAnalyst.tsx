@@ -53,8 +53,8 @@ export const AIProgressAnalyst: React.FC<AIProgressAnalystProps> = ({
 
   const handleAnalyze = async () => {
     setError(null);
-    if (!aiSettings.geminiApiKey?.trim() && !aiSettings.selectedModel) {
-      setError('Chưa cấu hình Gemini API Key hoặc Ollama model.');
+    if (!aiSettings.selectedModel) {
+      setError('Chưa chọn model Ollama. Hãy mở Cài đặt AI để chọn model.');
       return;
     }
 
@@ -155,11 +155,9 @@ ${VIETNAMESE_CLOUD_COACH_SUFFIX}`,
             className="h-9 px-3 rounded border border-[#dce1e6] dark:border-[#3a3f46] text-xs font-bold text-[#444444] dark:text-[#d8dce0] hover:border-[#326ce5] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Settings2 className="w-3.5 h-3.5" />
-            {aiSettings.geminiApiKey?.trim()
-              ? `Gemini · ${aiSettings.geminiModel || 'gemini-3.8-flash'}`
-              : connectionState === 'online'
+            {connectionState === 'online'
               ? `Ollama · ${aiSettings.selectedModel}`
-              : 'Cài đặt AI'}
+              : 'Cài đặt Ollama'}
           </button>
           {streaming ? (
             <button

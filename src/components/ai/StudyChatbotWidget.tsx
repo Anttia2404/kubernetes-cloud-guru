@@ -8,7 +8,6 @@ import {
   Settings2,
   Maximize2,
   Minimize2,
-  RefreshCw,
   Sparkles,
   BookOpen,
   FlaskConical,
@@ -26,7 +25,6 @@ import {
 import { getChapterById } from '../../data/chapters';
 import { streamSmartAIChat } from '../../services/aiRouter';
 import { VIETNAMESE_CLOUD_COACH_SUFFIX } from '../../services/ollama';
-import { DEFAULT_GEMINI_MODEL } from '../../hooks/useAppStore';
 import { MarkdownRenderer } from '../common/MarkdownRenderer';
 
 interface StudyChatbotWidgetProps {
@@ -92,26 +90,9 @@ export const StudyChatbotWidget: React.FC<StudyChatbotWidgetProps> = ({
     notice?: string;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [nowTick, setNowTick] = useState(() => Date.now());
 
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-
-  const cooldownUntil = aiSettings.geminiCooldownUntil ?? 0;
-  const cooldownSecondsLeft = Math.max(0, Math.ceil((cooldownUntil - nowTick) / 1000));
-  const hasGeminiKey = Boolean(aiSettings.geminiApiKey?.trim());
-  const geminiInCooldown = hasGeminiKey && cooldownSecondsLeft > 0;
-
-  useEffect(() => {
-    if (!hasGeminiKey || cooldownUntil <= Date.now()) return;
-    setNowTick(Date.now());
-    const id = window.setInterval(() => {
-      const t = Date.now();
-      setNowTick(t);
-      if (t >= cooldownUntil) window.clearInterval(id);
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [hasGeminiKey, cooldownUntil]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -236,8 +217,8 @@ NGỮ CẢNH HIỆN TẠI — ĐANG ĐỌC CHƯƠNG ${ch.id}: ${ch.title} (${ch.
     if (!trimmed || isStreaming) return;
     setError(null);
 
-    if (!hasGeminiKey && !aiSettings.selectedModel) {
-      setError('Chưa có Gemini API Key và chưa chọn model Ollama. Hãy mở Cài đặt AI để cấu hình.');
+    if (!aiSettings.selectedModel) {
+      setError('Chưa chọn model Ollama. Hãy mở Cài đặt AI để kiểm tra kết nối và chọn model.');
       return;
     }
 
@@ -288,8 +269,6 @@ NGỮ CẢNH HIỆN TẠI — ĐANG ĐỌC CHƯƠNG ${ch.id}: ${ch.title} (${ch.
             content: result.text,
             provider: result.provider,
             model: result.model,
-            switchedFromGemini: result.switchedFromGemini,
-            recoveredToGemini: result.recoveredToGemini,
           },
         ]);
       }
@@ -331,15 +310,7 @@ NGỮ CẢNH HIỆN TẠI — ĐANG ĐỌC CHƯƠNG ${ch.id}: ${ch.title} (${ch.
         >
           <span className="relative flex items-center justify-center">
             <MessageSquare className="w-4 h-4" />
-            <span
-              className={`absolute -top-1 -right-1 w-2 h-2 rounded-full border border-[#326ce5] ${
-                hasGeminiKey && !geminiInCooldown
-                  ? 'bg-[#b8f28b]'
-                  : geminiInCooldown
-                  ? 'bg-[#ffe082]'
-                  : 'bg-white'
-              }`}
-            />
+            <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full border border-[#326ce5] bg-[#b8f28b]" />
           </span>
           <span>Hỏi AI</span>
           <span className="hidden sm:inline font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/20 text-white/90">
@@ -411,54 +382,21 @@ NGỮ CẢNH HIỆN TẠI — ĐANG ĐỌC CHƯƠNG ${ch.id}: ${ch.title} (${ch.
             </div>
           </div>
 
-          {/* Live Smart Provider Status Bar */}
-          <div className="px-3.5 py-2 border-b border-[#eeeeee] dark:border-[#34383f] bg-[#fafafa] dark:bg-[#1e2125] flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
-            {hasGeminiKey && !geminiInCooldown ? (
-              <div className="flex items-center gap-1.5 text-[#45670d] dark:text-emerald-400 font-bold min-w-0">
-                <span className="w-2 h-2 rounded-full bg-[#45670d] dark:bg-emerald-400 shrink-0" />
-                <span className="truncate">
-                  Ưu tiên: {aiSettings.geminiModel || DEFAULT_GEMINI_MODEL}
-                </span>
-                <span className="text-[#999999] font-normal hidden sm:inline">
-                  (Dự phòng: Ollama)
-                </span>
-              </div>
-            ) : geminiInCooldown ? (
-              <div className="flex items-center justify-between gap-2 w-full">
-                <div className="flex items-center gap-1.5 text-[#b45309] dark:text-amber-400 font-bold min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[#f39c12] animate-pulse shrink-0" />
-                  <span className="truncate tabular-nums">
-                    Ollama dự phòng · Thử lại Gemini sau {cooldownSecondsLeft}s
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onUpdateAISettings({ geminiCooldownUntil: 0, geminiCooldownReason: '' });
-                    setNowTick(Date.now());
-                  }}
-                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#f39c12]/50 bg-[#fef9f0] dark:bg-[#352e21] text-[10px] font-bold text-[#b45309] dark:text-amber-300 shrink-0"
-                >
-                  <RefreshCw className="w-2.5 h-2.5" /> Thử ngay
-                </button>
-              </div>
-            ) : (
-              <div className="flex items-center justify-between gap-2 w-full">
-                <div className="flex items-center gap-1.5 text-[#555555] dark:text-[#ced4da] min-w-0">
-                  <span className="w-2 h-2 rounded-full bg-[#326ce5] shrink-0" />
-                  <span className="truncate font-mono text-[10.5px]">
-                    Ollama: {aiSettings.selectedModel || 'Chưa chọn'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenAISettings}
-                  className="px-2 py-0.5 rounded bg-[#eef4ff] dark:bg-[#326ce5]/20 border border-[#c6dafc] text-[10.5px] font-bold text-[#326ce5] hover:bg-[#326ce5] hover:text-white transition-colors shrink-0"
-                >
-                  + Nhập Gemini Key
-                </button>
-              </div>
-            )}
+          {/* Ollama API Status Bar */}
+          <div className="px-3.5 py-2 border-b border-[#eeeeee] dark:border-[#34383f] bg-[#fafafa] dark:bg-[#1e2125] flex items-center justify-between gap-2 text-[11px] shrink-0">
+            <div className="flex items-center gap-1.5 text-[#45670d] dark:text-emerald-400 font-bold min-w-0">
+              <span className="w-2 h-2 rounded-full bg-[#45670d] dark:bg-emerald-400 shrink-0" />
+              <span className="truncate font-mono text-[10.5px]">
+                Ollama · {aiSettings.selectedModel || 'Chưa chọn model'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenAISettings}
+              className="px-2 py-0.5 rounded border border-[#eeeeee] dark:border-[#34383f] text-[10.5px] font-bold text-[#555555] dark:text-[#ced4da] hover:border-[#326ce5] hover:text-[#326ce5] transition-colors shrink-0 cursor-pointer"
+            >
+              Đổi Model
+            </button>
           </div>
 
           {/* Messages */}
