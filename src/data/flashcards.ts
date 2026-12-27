@@ -1,0 +1,388 @@
+import { Flashcard } from '../types';
+
+export const FLASHCARDS: Flashcard[] = [
+  {
+    id: 'k8s-fc-01',
+    chapterId: 1,
+    category: 'containers',
+    question: 'Sự khác biệt cốt lõi nhất giữa Container và Virtual Machine (VM) là gì?',
+    answer:
+      'VM chạy cả một Guest OS + Kernel riêng phía trên Hypervisor (tốn GB RAM, khởi động tính bằng phút). Container chỉ là một Linux process bình thường dùng chung Host Linux Kernel, nhưng được cô lập tầm nhìn bằng Namespaces và giới hạn tài nguyên bằng cgroups (tốn MB RAM, khởi động trong mili-giây).',
+    keyTakeaway: 'Container = Process + Namespaces + cgroups + RootFS (dùng chung Host Kernel).',
+    quizOptions: [
+      'Container dùng chung Host OS Kernel còn VM chạy Guest OS + Kernel riêng',
+      'Container chạy trên Hypervisor Type-1 còn VM chạy trên Docker',
+      'Container bảo mật cách ly phần cứng mạnh hơn VM',
+      'Container bắt buộc phải có ổ đĩa riêng cho mỗi tiến trình',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-02',
+    chapterId: 2,
+    category: 'containers',
+    question: 'Vì sao chạy `ps aux` trong container chỉ thấy PID 1, nhưng ngoài máy host vẫn thấy tiến trình đó với một PID khác?',
+    answer:
+      'Do Linux PID Namespace tạo ra một cây đánh số PID riêng biệt cho container (tiến trình đầu tiên mang PID 1). Tuy nhiên PID Namespace có tính phân cấp (hierarchical): Host ở Root PID Namespace vẫn nhìn thấy toàn bộ tiến trình con với PID toàn cục trên host.',
+    keyTakeaway: 'PID Namespace ẩn tiến trình với bên trong container, không ẩn với Host Kernel.',
+    quizOptions: [
+      'Vì PID Namespace có tính phân cấp — Host vẫn thấy toàn bộ tiến trình con',
+      'Vì Docker tự động tạo một máy ảo nhỏ ẩn bên dưới',
+      'Vì cgroups đổi tên PID trong bảng tiến trình',
+      'Vì container dùng một Linux Kernel hoàn toàn tách biệt',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-03',
+    chapterId: 2,
+    category: 'containers',
+    question: 'Chuyện gì xảy ra nếu PID 1 bên trong container là shell script không chuyển tiếp tín hiệu SIGTERM (khi gọi `docker stop`)?',
+    answer:
+      'Kernel gửi SIGTERM tới PID 1. Nếu PID 1 phớt lờ SIGTERM, ứng dụng sẽ không tự tắt êm đẹp (graceful shutdown). Sau timeout (mặc định 10s với Docker hoặc 30s với Kubernetes `terminationGracePeriodSeconds`), runtime buộc phải gửi `SIGKILL` (exit 137) khiến request đang xử lý bị cắt ngang.',
+    keyTakeaway: 'Luôn dùng JSON exec form `CMD ["./app"]` hoặc init process (`tini`) làm PID 1 để nhận SIGTERM.',
+    quizOptions: [
+      'Container treo đến hết grace period rồi bị SIGKILL đột ngột (Exit 137)',
+      'Container lập tức khởi động lại sau 1 giây',
+      'Linux Kernel tự động đóng kết nối TCP hộ ứng dụng',
+      'Kubernetes chuyển Pod sang node khác ngay lập tức',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-04',
+    chapterId: 3,
+    category: 'containers',
+    question: 'CPU và Memory bị Linux cgroups xử lý khác nhau thế nào khi container dùng vượt mức `limits`?',
+    answer:
+      'CPU là tài nguyên nén được (compressible): vượt CPU limit chỉ làm container bị làm chậm (CFS throttling) trong chu kỳ 100ms tiếp theo. Memory là tài nguyên không nén được (incompressible): vượt Memory limit sẽ kích hoạt Linux OOM Killer giết chết tiến trình ngay lập tức với `Exit Code 137` (`OOMKilled`).',
+    keyTakeaway: 'CPU vượt limit → Throttled (chậm). RAM vượt limit → OOMKilled (chết ngay, exit 137).',
+    quizOptions: [
+      'CPU bị throttling (chậm lại); RAM bị OOMKilled (Exit 137)',
+      'Cả CPU và RAM đều bị OOMKilled ngay lập tức',
+      'CPU bị giết ngay; RAM tự động mở rộng sang ổ cứng swap',
+      'Cả hai đều chỉ in cảnh báo trong log mà không giới hạn',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-05',
+    chapterId: 4,
+    category: 'networking',
+    question: 'Cặp thiết bị ảo `veth pair` kết nối container với Linux Bridge trên Host hoạt động giống thứ gì ngoài đời thực?',
+    answer:
+      'Giống một sợi dây cáp mạng Ethernet hai đầu: đầu `eth0` cắm vào bên trong Network Namespace của container, còn đầu kia (`vethXXXX`) cắm vào switch ảo (`docker0` / `cni0` bridge) ở Root Network Namespace trên máy Host.',
+    keyTakeaway: 'veth pair = dây mạng ảo nối Network Namespace của Container ra Bridge trên Host.',
+    quizOptions: [
+      'Một sợi dây cáp mạng hai đầu nối Network Namespace của container với Host Bridge',
+      'Một bức tường lửa phần cứng chặn mọi gói tin HTTP',
+      'Một ổ đĩa mạng dùng để chia sẻ file giữa các container',
+      'Một bộ định tuyến BGP giữa hai trung tâm dữ liệu',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-06',
+    chapterId: 5,
+    category: 'containers',
+    question: 'OverlayFS Copy-on-Write (CoW) làm gì khi container chỉnh sửa một file nằm ở layer image phía dưới (lowerdir)?',
+    answer:
+      'Các layer của image đều là Read-Only (`lowerdir`). Khi container ghi đè một file, OverlayFS sao chép file đó lên lớp Writable trên cùng (`upperdir`) rồi mới sửa bản sao. Bản gốc ở `lowerdir` giữ nguyên để nhiều container khác dùng chung an toàn.',
+    keyTakeaway: 'Image layers = Read-Only (`lowerdir`); thay đổi lúc runtime nằm ở lớp Writable (`upperdir`) và biến mất khi xóa container.',
+    quizOptions: [
+      'Sao chép file từ lowerdir lên upperdir (Writable) rồi mới sửa bản sao',
+      'Sửa trực tiếp file trong image gốc trên đĩa cứng',
+      'Tạo một bản clone toàn bộ 100% image mới ngay khi container vừa start',
+      'Từ chối thao tác ghi và trả lỗi Permission Denied',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-07',
+    chapterId: 5,
+    category: 'containers',
+    question: 'Tại sao đặt `COPY package.json .` + `RUN npm ci` TRƯỚC `COPY . .` trong Dockerfile lại giúp build nhanh hơn nhiều?',
+    answer:
+      'Docker/BuildKit cache từng layer theo thứ tự từ trên xuống. Một layer chỉ bị mất cache khi chính nó hoặc một layer phía trên nó thay đổi. Vì code ứng dụng thay đổi liên tục còn `package.json` ít thay đổi, đặt `npm ci` phía trên giúp tái sử dụng cache layer `node_modules` trong hầu hết lần build.',
+    keyTakeaway: 'Nguyên tắc Dockerfile: lớp ít thay đổi đặt trên cùng, lớp hay đổi (source code) đặt dưới cùng.',
+    quizOptions: [
+      'Để tận dụng Docker layer cache, tránh cài lại dependencies mỗi khi sửa source code',
+      'Vì Node.js không thể chạy nếu chưa copy package.json trước',
+      'Để giảm quyền root của container khi chạy production',
+      'Vì OverlayFS chỉ cho phép tối đa 3 lệnh COPY trong một Dockerfile',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-08',
+    chapterId: 6,
+    category: 'architecture',
+    question: 'Trong Kubernetes Control Plane, thành phần duy nhất nào được phép giao tiếp trực tiếp với `etcd`?',
+    answer:
+      'Chỉ có `kube-apiserver` nói chuyện trực tiếp với `etcd`. Tất cả các thành phần khác (`kube-scheduler`, `kube-controller-manager`, `kubelet`, `kubectl`) đều phải đi qua API Server để đảm bảo xác thực, phân quyền RBAC, Admission Control và kiểm soát xung đột ghi.',
+    keyTakeaway: 'kube-apiserver là cổng duy nhất vào etcd — mọi tương tác đều qua API Server.',
+    quizOptions: [
+      'kube-apiserver',
+      'kubelet trên từng worker node',
+      'kube-scheduler',
+      'kube-proxy',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-09',
+    chapterId: 7,
+    category: 'architecture',
+    question: 'Vì sao trong thực tế bạn nên tạo `Deployment` thay vì tạo `Pod` độc lập (naked Pod)?',
+    answer:
+      'Một naked Pod không có Controller giám sát: nếu Worker Node bị chết, Pod đó mất vĩnh viễn và không bao giờ được tạo lại. Deployment quản lý ReplicaSet, đảm bảo số lượng Pod mong muốn luôn chạy (self-healing) và hỗ trợ Rolling Update / Rollback không downtime.',
+    keyTakeaway: 'Naked Pod chết là mất luôn; Deployment = ReplicaSet + Self-healing + Zero-downtime Rolling Update.',
+    quizOptions: [
+      'Deployment mang lại Self-healing, Scaling và Rolling Update/Rollback; naked Pod mất luôn khi node chết',
+      'Naked Pod không được cấp địa chỉ IP trong cluster',
+      'Deployment chạy nhanh gấp đôi naked Pod nhờ bỏ qua kube-scheduler',
+      'Naked Pod không thể gắn ConfigMap hoặc Secret',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-10',
+    chapterId: 7,
+    category: 'architecture',
+    question: 'Hai container nằm trong CÙNG một Pod chia sẻ những tài nguyên nào và cô lập những gì?',
+    answer:
+      'Chúng chia sẻ cùng một Network Namespace (cùng 1 Pod IP, gọi nhau qua `localhost`, không được bind trùng port), cùng IPC Namespace và có thể mount chung Volumes. Chúng vẫn có Filesystem riêng (từ container image riêng) và thường có PID Namespace riêng.',
+    keyTakeaway: 'Cùng Pod = cùng IP (`localhost`), chung Volumes; khác Image Filesystem.',
+    quizOptions: [
+      'Chia sẻ cùng Network Namespace (IP, localhost) & Volumes; tách biệt Image Filesystem',
+      'Chia sẻ cùng Image Filesystem nhưng mỗi container có Pod IP riêng',
+      'Hoàn toàn cô lập mọi thứ như 2 VM riêng biệt',
+      'Không thể giao tiếp với nhau nếu không qua Kubernetes Service',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-11',
+    chapterId: 8,
+    category: 'networking',
+    question: '3 quy tắc vàng của mô hình mạng Kubernetes (Kubernetes Network Model) do CNI plugin đảm bảo là gì?',
+    answer:
+      '1) Mọi Pod đều có IP riêng duy nhất trong toàn cluster. 2) Mọi Pod đều giao tiếp được với mọi Pod khác trên node khác mà KHÔNG cần NAT. 3) IP mà Pod tự thấy mình đang dùng cũng chính là IP mà các Pod khác thấy.',
+    keyTakeaway: 'Flat Pod Network (không NAT giữa Pod-to-Pod) là hợp đồng bắt buộc của mọi CNI plugin (Calico, Cilium, Flannel).',
+    quizOptions: [
+      'Mỗi Pod có IP riêng; Pod-to-Pod liên thông mọi node không NAT; IP tự thấy trùng IP bên ngoài thấy',
+      'Mỗi Pod dùng chung IP của Node và phân biệt bằng cổng 30000-32767',
+      'Pod trên Node A bắt buộc phải đi qua Ingress Controller mới gọi được Pod trên Node B',
+      'Chỉ những Pod cùng Namespace mới được phép có IP riêng',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-12',
+    chapterId: 9,
+    category: 'networking',
+    question: 'Khác biệt giữa `Service (ClusterIP/LoadBalancer)` và `Ingress` trong Kubernetes là gì?',
+    answer:
+      'Service hoạt động ở Layer 4 (TCP/UDP), cung cấp 1 IP/DNS ổn định cân bằng tải tới các Pod khỏe mạnh (dựa trên Label Selector). Ingress hoạt động ở Layer 7 (HTTP/HTTPS), định tuyến theo Hostname (`/api`, `shop.example.com`) và kết thúc TLS (SSL termination) cho nhiều Service qua chỉ 1 Load Balancer công cộng.',
+    keyTakeaway: 'Service = L4 ổn định cho Pod động; Ingress = L7 HTTP router + TLS cho nhiều Service dùng chung 1 IP.',
+    quizOptions: [
+      'Service cân bằng tải L4 (TCP/UDP); Ingress định tuyến L7 (Host/Path HTTP + TLS) phía trước nhiều Service',
+      'Ingress thay thế hoàn toàn Service và nối thẳng tới từng Pod IP',
+      'Service chỉ dùng cho Database còn Ingress chỉ dùng cho Static Files',
+      'Service tốn tiền Cloud Load Balancer cho ClusterIP còn Ingress thì không cần Controller',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-13',
+    chapterId: 10,
+    category: 'troubleshooting',
+    question: 'Một Pod bị kẹt ở trạng thái `Pending` mãi không lên. Lệnh nào nhanh nhất để biết nguyên nhân gốc?',
+    answer:
+      'Chạy `kubectl describe pod <name>` và đọc phần `Events:` ở cuối cùng. Trạng thái `Pending` nghĩa là `kube-scheduler` không tìm được Node nào thỏa mãn (thiếu CPU/RAM `Insufficient cpu/memory`, dính Taint không có Toleration, hoặc PVC chưa Bind). Lưu ý: `kubectl logs` sẽ trống vì container chưa hề chạy!',
+    keyTakeaway: 'Pod `Pending` → xem `kubectl describe pod` (Events), không phải `kubectl logs`.',
+    quizOptions: [
+      'kubectl describe pod <name> (xem mục Events ở cuối)',
+      'kubectl logs <name> --previous',
+      'kubectl exec -it <name> -- sh',
+      'kubectl rollout undo deployment',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-14',
+    chapterId: 10,
+    category: 'troubleshooting',
+    question: 'Khi Pod bị `CrashLoopBackOff`, cờ nào trong `kubectl logs` giúp bạn xem log của lần crash ngay trước đó?',
+    answer:
+      'Dùng `kubectl logs <pod-name> --previous` (hoặc `-p`). Vì container vừa crash và đang đợi khởi động lại (hoặc vừa start lại log trắng tinh), cờ `--previous` đọc log của container instance đã chết ngay trước đó để tìm stack trace lỗi.',
+    keyTakeaway: '`kubectl logs <pod> -p` là vũ khí số 1 để bắt nguyên nhân `CrashLoopBackOff`.',
+    quizOptions: [
+      'kubectl logs <pod> --previous (hoặc -p)',
+      'kubectl logs <pod> --pending',
+      'kubectl logs <pod> --all-nodes',
+      'kubectl get pod <pod> -o wide',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-15',
+    chapterId: 11,
+    category: 'security',
+    question: 'Phân biệt `Role` vs `ClusterRole` và `RoleBinding` vs `ClusterRoleBinding` trong RBAC?',
+    answer:
+      '`Role` định nghĩa quyền trong phạm vi 1 Namespace cụ thể; `ClusterRole` định nghĩa quyền toàn Cluster (hoặc cho cluster-scoped resources như Nodes, PVs). Điểm tinh tế: bạn có thể gắn `ClusterRole` bằng một `RoleBinding` để cấp bộ quyền chuẩn đó nhưng CHỈ có hiệu lực trong 1 Namespace!',
+    keyTakeaway: 'ClusterRole + RoleBinding = tái sử dụng 1 bộ quyền chuẩn nhưng khóa chặt trong từng Namespace.',
+    quizOptions: [
+      'Role giới hạn trong 1 Namespace; ClusterRole phạm vi toàn cluster (và có thể khóa trong 1 Namespace bằng RoleBinding)',
+      'Role dùng cho người dùng (User) còn ClusterRole chỉ dùng cho ServiceAccount',
+      'ClusterRole không cần Binding vẫn tự động cấp quyền cho mọi Pod',
+      'RoleBinding có thể cấp quyền truy cập Nodes trên toàn cluster',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-16',
+    chapterId: 12,
+    category: 'architecture',
+    question: 'Khi bảo trì Worker Node, sự khác biệt giữa `kubectl cordon` và `kubectl drain` là gì?',
+    answer:
+      '`kubectl cordon <node>` chỉ đánh dấu node là `SchedulingDisabled` (không nhận Pod mới, nhưng các Pod đang chạy vẫn giữ nguyên). `kubectl drain <node>` vừa cordon vừa chủ động trục xuất (evict) êm đẹp các Pod đang chạy sang node khác (tôn trọng PodDisruptionBudget).',
+    keyTakeaway: 'cordon = khóa cửa không đón khách mới; drain = khóa cửa + mời khách đang ngồi chuyển sang bàn khác.',
+    quizOptions: [
+      'cordon chỉ chặn Pod mới; drain vừa chặn Pod mới vừa evict êm đẹp các Pod đang chạy',
+      'cordon xóa hẳn Node khỏi cluster; drain chỉ restart kubelet',
+      'cordon và drain hoàn toàn giống nhau',
+      'drain chỉ xóa DaemonSet Pod còn giữ nguyên Deployment Pod',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-17',
+    chapterId: 13,
+    category: 'architecture',
+    question: 'Liveness Probe và Readiness Probe thực hiện hành động khác nhau thế nào khi kiểm tra thất bại?',
+    answer:
+      'Khi `Readiness Probe` thất bại, kubelet giữ container sống nhưng gỡ IP của Pod ra khỏi `Endpoints/EndpointSlice` của Service để ngừng gửi traffic mới vào. Khi `Liveness Probe` thất bại, kubelet giả định tiến trình bị treo/deadlock và **kill + restart container**.',
+    keyTakeaway: 'Readiness fail → Ngắt traffic (chờ hồi phục). Liveness fail → Kill & Restart container.',
+    quizOptions: [
+      'Readiness fail → gỡ Pod khỏi Service (ngắt traffic); Liveness fail → restart container',
+      'Readiness fail → restart container; Liveness fail → xóa luôn Deployment',
+      'Cả hai đều kill và tạo lại container ngay lập tức',
+      'Liveness chỉ chạy 1 lần lúc khởi động còn Readiness chạy mãi mãi',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-18',
+    chapterId: 13,
+    category: 'troubleshooting',
+    question: 'Tại sao KHÔNG NÊN cho Liveness Probe kiểm tra kết nối tới Database bên ngoài?',
+    answer:
+      'Nếu Database chập chờn 10 giây, Liveness Probe của TẤT CẢ các Pod ứng dụng sẽ đồng loạt fail và bị Kubernetes restart hàng loạt — gây ra hiệu ứng sập dây chuyền (cascading failure) và bão kết nối khi cả cụm khởi động lại cùng lúc. Database phụ thuộc nên kiểm tra ở Readiness Probe (hoặc circuit breaker).',
+    keyTakeaway: 'Liveness chỉ kiểm tra sức khỏe nội tại của tiến trình (deadlock/event loop), tuyệt đối không kiểm tra dependency bên ngoài.',
+    quizOptions: [
+      'Vì khi DB chập chờn sẽ khiến toàn bộ Pod bị restart hàng loạt, gây sập dây chuyền',
+      'Vì Liveness Probe chỉ hỗ trợ giao thức TCP chứ không hỗ trợ HTTP',
+      'Vì kubelet không có quyền gọi qua mạng nội bộ của cluster',
+      'Vì Kubernetes cấm đặt Liveness Probe và Readiness Probe trong cùng 1 container',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-19',
+    chapterId: 14,
+    category: 'architecture',
+    question: 'Trong Kubernetes, `requests` và `limits` ảnh hưởng đến giai đoạn nào của vòng đời Pod?',
+    answer:
+      '`requests` được `kube-scheduler` dùng lúc lập lịch để chọn Node còn đủ chỗ trống và đảm bảo mức tài nguyên tối thiểu cho Pod. `limits` được `kubelet`/cgroups ép ở lúc runtime để ngăn Pod chiếm hết tài nguyên của các Pod hàng xóm (noisy neighbor).',
+    keyTakeaway: 'requests = vé giữ chỗ cho Scheduler; limits = trần cgroups lúc Runtime.',
+    quizOptions: [
+      'requests dùng bởi kube-scheduler để xếp chỗ; limits dùng bởi cgroups để chặn trần lúc runtime',
+      'limits dùng cho Scheduler; requests dùng để OOMKill container',
+      'Cả requests và limits chỉ mang tính chất ghi chú cho dashboard giám sát',
+      'requests chỉ áp dụng cho CPU còn limits chỉ áp dụng cho RAM',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-20',
+    chapterId: 15,
+    category: 'architecture',
+    question: 'Vì sao StatefulSet phù hợp hơn Deployment khi chạy Database (PostgreSQL, Kafka, etcd)?',
+    answer:
+      'Deployment coi mọi Pod như gia súc giống hệt nhau (tên ngẫu nhiên, dùng chung PVC nếu mount). StatefulSet cấp cho mỗi Pod danh tính mạng cố định (`db-0`, `db-1`), khởi tạo/dừng theo thứ tự, và dùng `volumeClaimTemplates` để mỗi Pod gắn chặt với một PVC (ổ đĩa) riêng biệt sống sót sau khi Pod restart.',
+    keyTakeaway: 'StatefulSet = Stable Network ID (`pod-0`) + Stable Dedicated Storage (`volumeClaimTemplates`) + Ordered rollout.',
+    quizOptions: [
+      'StatefulSet cấp danh tính mạng cố định (pod-0, pod-1) và PVC ổ đĩa riêng cho từng Pod',
+      'StatefulSet chạy nhanh hơn Deployment vì không cần kube-proxy',
+      'StatefulSet tự động sao lưu database lên S3 mỗi 5 phút',
+      'Deployment không thể mount bất kỳ loại Volume nào',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-21',
+    chapterId: 16,
+    category: 'security',
+    question: 'Kubernetes `Secret` mặc định có được mã hóa mạnh mẽ khi lưu trong YAML và `etcd` không?',
+    answer:
+      'KHÔNG! Giá trị trong Secret YAML chỉ được mã hóa Base64 (ai cũng decode ngược được trong 1 giây) và mặc định được lưu dạng plaintext trong `etcd`. Để bảo mật production, phải bật Encryption at Rest cho `etcd`, khóa RBAC nghiêm ngặt và dùng External Secrets Operator / Vault / Sealed Secrets.',
+    keyTakeaway: 'Base64 không phải mã hóa! Secret chỉ an toàn khi bật etcd Encryption at Rest + RBAC + Vault/ESO.',
+    quizOptions: [
+      'Không — YAML chỉ dùng Base64 và etcd mặc định lưu plaintext; cần bật Encryption at Rest và RBAC',
+      'Có — Kubernetes tự mã hóa AES-256-GCM toàn bộ Secret ngay khi cài đặt mặc định',
+      'Có — Secret không bao giờ được lưu vào etcd mà chỉ nằm trên RAM của kubectl',
+      'Không — nhưng Base64 đủ an toàn để commit trực tiếp file Secret lên Git public',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-22',
+    chapterId: 17,
+    category: 'architecture',
+    question: 'Kubernetes Operator Pattern là sự kết hợp của hai thành phần nào?',
+    answer:
+      'Operator = **CRD (Custom Resource Definition)** (mở rộng API Kubernetes để khai báo ý định như `PostgresCluster`) + **Custom Controller** chạy vòng lặp Reconciliation Loop liên tục so sánh trạng thái thực tế với trạng thái mong muốn để tự động hóa vận hành (backup, failover, upgrade).',
+    keyTakeaway: 'Operator = CRD + Custom Controller (đóng gói tri thức vận hành của kỹ sư SRE vào code).',
+    quizOptions: [
+      'Custom Resource Definition (CRD) + Custom Controller chạy Reconciliation Loop',
+      'Helm Chart + CronJob chạy bash script mỗi đêm',
+      'Ingress Controller + NetworkPolicy',
+      'DaemonSet + Static Pod trên Control Plane',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-23',
+    chapterId: 19,
+    category: 'troubleshooting',
+    question: 'Khi Worker Node cạn RAM, kubelet sẽ đuổi (evict) Pod theo thứ tự QoS Class nào trước?',
+    answer:
+      'Đuổi từ yếu nhất đến mạnh nhất: **1) BestEffort** (không đặt requests & limits) bị đuổi đầu tiên → **2) Burstable** (requests < limits) bị đuổi kế tiếp → **3) Guaranteed** (mọi container đều có `requests == limits` cho cả CPU và RAM) được bảo vệ đến cuối cùng.',
+    keyTakeaway: 'Thứ tự bị hy sinh khi thiếu RAM: BestEffort → Burstable → Guaranteed.',
+    quizOptions: [
+      'BestEffort bị đuổi trước → Burstable → Guaranteed được bảo vệ cuối cùng',
+      'Guaranteed bị đuổi trước vì chiếm nhiều RAM nhất',
+      'Kubelet chọn ngẫu nhiên một Pod bất kỳ để evict',
+      'Pod có tuổi thọ lâu nhất luôn bị evict đầu tiên',
+    ],
+    correctOptionIndex: 0,
+  },
+  {
+    id: 'k8s-fc-24',
+    chapterId: 20,
+    category: 'architecture',
+    question: 'PodDisruptionBudget (`PDB`) bảo vệ ứng dụng trong tình huống nào, và KHÔNG bảo vệ trong tình huống nào?',
+    answer:
+      'PDB bảo vệ trước các gián đoạn **chủ động (voluntary disruptions)** như `kubectl drain`, nâng cấp cluster, Cluster Autoscaler thu gọn node (đảm bảo luôn giữ tối thiểu `minAvailable` hoặc tối đa `maxUnavailable`). PDB KHÔNG thể ngăn gián đoạn bất ngờ (involuntary) như phần cứng cháy, mất điện hay Kernel Panic.',
+    keyTakeaway: 'PDB chặn Voluntary Disruptions (drain/upgrade); kết hợp với Topology Spread Constraints để chống mất cả Availability Zone.',
+    quizOptions: [
+      'Bảo vệ trước Voluntary Disruptions (drain/upgrade), không ngăn được hỏng phần cứng đột ngột',
+      'Ngăn cả cháy phần cứng lẫn mất điện trung tâm dữ liệu',
+      'Tự động tăng số replica khi CPU vượt 80%',
+      'Chặn hoàn toàn lệnh kubectl delete pod --force',
+    ],
+    correctOptionIndex: 0,
+  },
+];
