@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StepVisualId } from '../../types';
 
 interface K8sVisualProps {
@@ -41,9 +41,35 @@ const btnCls = (active: boolean) =>
       : 'bg-white dark:bg-[#2c3035] text-[#444444] dark:text-[#d8dce0] border border-[#dce1e6] dark:border-[#3a3f46] hover:border-[#326ce5]'
   }`;
 
-/* 1. VM vs Container */
+/* 1. VM vs Container + Live Boot Race Animation */
 const VmVsContainerVisual: React.FC = () => {
   const [mode, setMode] = useState<'compare' | 'boot'>('compare');
+  const [raceTick, setRaceTick] = useState(100);
+  const [racing, setRacing] = useState(false);
+
+  useEffect(() => {
+    if (!racing) return;
+    const t = window.setInterval(() => {
+      setRaceTick((prev) => {
+        if (prev >= 100) {
+          setRacing(false);
+          return 100;
+        }
+        return prev + 4;
+      });
+    }, 90);
+    return () => window.clearInterval(t);
+  }, [racing]);
+
+  const startRace = () => {
+    setMode('boot');
+    setRaceTick(0);
+    setRacing(true);
+  };
+
+  const containerPct = Math.min(100, raceTick * 12);
+  const vmPct = Math.min(100, raceTick);
+
   return (
     <RgPlate
       title="Kiến trúc Virtual Machine vs Container"
@@ -54,7 +80,14 @@ const VmVsContainerVisual: React.FC = () => {
             So sánh tầng lớp
           </button>
           <button type="button" onClick={() => setMode('boot')} className={btnCls(mode === 'boot')}>
-            Tốc độ Boot & RAM
+            Tốc độ Boot &amp; RAM
+          </button>
+          <button
+            type="button"
+            onClick={startRace}
+            className="px-2.5 py-1 rounded text-xs font-bold bg-[#45670d] hover:bg-[#3a570b] text-white cursor-pointer transition-colors"
+          >
+            {racing ? 'Đang đua...' : '▶ Đua tốc độ Boot'}
           </button>
         </>
       }
@@ -71,6 +104,7 @@ const VmVsContainerVisual: React.FC = () => {
               <text x={x + 58} y="134" textAnchor="middle" fontSize="11" fontWeight="700" fill="#e74c3c">Guest OS {i + 1}</text>
               <text x={x + 58} y="149" textAnchor="middle" fontSize="9.5" fill="#7f8c8d">~2 GB RAM</text>
               <rect x={x} y="48" width="116" height="58" rx="4" fill="#ffffff" stroke="#2c3e50" strokeWidth="1.6" />
+              <circle cx={x + 14} cy="60" r="3" fill="#f59e0b" className="rg-led-blink" />
               <text x={x + 58} y="74" textAnchor="middle" fontSize="11" fontWeight="700" fill="#2c3e50">App {i + 1} + Libs</text>
               <text x={x + 58} y="92" textAnchor="middle" fontSize="9.5" fill="#666">Boot: ~60 giây</text>
             </g>
@@ -84,6 +118,7 @@ const VmVsContainerVisual: React.FC = () => {
           {[394, 478, 562].map((x, i) => (
             <g key={x}>
               <rect x={x} y="50" width="74" height="92" rx="4" fill="#eef7ee" stroke="#45670d" strokeWidth="1.8" />
+              <circle cx={x + 12} cy="62" r="3" fill="#45670d" className={i % 2 === 0 ? 'rg-led-blink' : 'rg-led-blink-delay'} />
               <text x={x + 37} y="82" textAnchor="middle" fontSize="11" fontWeight="700" fill="#2c3e50">App {i + 1}</text>
               <text x={x + 37} y="102" textAnchor="middle" fontSize="9.5" fill="#45670d">~30 MB</text>
               <text x={x + 37} y="122" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#326ce5">~120ms</text>
@@ -91,17 +126,25 @@ const VmVsContainerVisual: React.FC = () => {
           ))}
         </svg>
       ) : (
-        <svg viewBox="0 0 680 180" className="w-full max-w-[660px]">
-          <text x="24" y="30" fontSize="12" fontWeight="700" fill="#2c3e50">Thời gian khởi động (càng ngắn càng tốt)</text>
-          <text x="24" y="64" fontSize="11" fontWeight="700" fill="#e74c3c">VM (60s)</text>
-          <rect x="120" y="48" width="520" height="22" rx="4" fill="#fef5f4" stroke="#e74c3c" strokeWidth="1.8" />
-          <text x="134" y="63" fontSize="10.5" fontFamily="monospace" fill="#e74c3c">Boot BIOS → Kernel → systemd → App</text>
+        <svg viewBox="0 0 680 185" className="w-full max-w-[660px]">
+          <text x="24" y="28" fontSize="12" fontWeight="700" fill="#2c3e50">
+            Mô phỏng đường đua khởi động (bấm "▶ Đua tốc độ Boot" ở trên)
+          </text>
+          <text x="24" y="64" fontSize="11" fontWeight="700" fill="#e74c3c">VM ({((vmPct / 100) * 60).toFixed(1)}s)</text>
+          <rect x="130" y="48" width="510" height="24" rx="5" fill="#f1f5f9" stroke="#e2e8f0" strokeWidth="1.2" />
+          <rect x="130" y="48" width={(vmPct / 100) * 510} height="24" rx="5" fill="#fef5f4" stroke="#e74c3c" strokeWidth="1.8" style={{ transition: 'width 90ms linear' }} />
+          <text x="142" y="64" fontSize="10.5" fontFamily="monospace" fill="#c0392b">
+            {vmPct < 30 ? 'Boot BIOS...' : vmPct < 65 ? 'Nạp Guest Kernel...' : vmPct < 95 ? 'Khởi chạy systemd...' : '✓ Sẵn sàng (60.0s)'}
+          </text>
 
-          <text x="24" y="102" fontSize="11" fontWeight="700" fill="#326ce5">Container (0.15s)</text>
-          <rect x="120" y="86" width="24" height="22" rx="4" fill="#326ce5" />
-          <text x="154" y="101" fontSize="11" fontFamily="monospace" fontWeight="700" fill="#326ce5">clone() + exec() — nhanh hơn ~400x!</text>
+          <text x="24" y="108" fontSize="11" fontWeight="700" fill="#326ce5">Container</text>
+          <rect x="130" y="92" width="510" height="24" rx="5" fill="#f1f5f9" stroke="#e2e8f0" strokeWidth="1.2" />
+          <rect x="130" y="92" width={(containerPct / 100) * 510} height="24" rx="5" fill="#326ce5" style={{ transition: 'width 90ms linear' }} />
+          <text x="144" y="108" fontSize="11" fontFamily="monospace" fontWeight="700" fill={containerPct > 40 ? '#ffffff' : '#326ce5'}>
+            {containerPct >= 100 ? '✓ READY trong 0.15s — clone() + exec() nhanh hơn ~400x!' : 'clone()...'}
+          </text>
 
-          <text x="24" y="148" fontSize="11" fill="#555">
+          <text x="24" y="154" fontSize="11" fill="#555">
             Đánh đổi: VM cách ly phần cứng mạnh hơn (Guest Kernel riêng); Container siêu nhẹ nhưng chia sẻ chung Host Kernel.
           </text>
         </svg>
@@ -263,11 +306,25 @@ const VethBridgeVisual: React.FC = () => {
         <path d="M340 88 L340 132" fill="none" stroke="#94a3b8" strokeWidth="2" />
         <path d="M352 162 L504 162" fill="none" stroke="#94a3b8" strokeWidth="2" />
 
-        {/* Active animated flow */}
+        {/* Active animated flow + Real Moving Packet Orbs */}
         {flow === 'local' ? (
-          <path d="M106 88 L106 162 L340 162 L340 88" fill="none" stroke="#326ce5" strokeWidth="3" className="rg-flow-dash" />
+          <>
+            <path d="M106 88 L106 162 L340 162 L340 88" fill="none" stroke="#326ce5" strokeWidth="3" className="rg-flow-dash" />
+            {[0, 0.9].map((d) => (
+              <circle key={`loc-${d}`} r="5" fill="#326ce5" stroke="#ffffff" strokeWidth="1.6">
+                <animateMotion dur="1.8s" begin={`${d}s`} repeatCount="indefinite" path="M106 88 L106 162 L340 162 L340 88" />
+              </circle>
+            ))}
+          </>
         ) : (
-          <path d="M106 88 L106 162 L504 162" fill="none" stroke="#d97706" strokeWidth="3" className="rg-flow-dash" />
+          <>
+            <path d="M106 88 L106 162 L504 162" fill="none" stroke="#d97706" strokeWidth="3" className="rg-flow-dash" />
+            {[0, 0.9].map((d) => (
+              <circle key={`nat-${d}`} r="5" fill="#d97706" stroke="#ffffff" strokeWidth="1.6">
+                <animateMotion dur="1.8s" begin={`${d}s`} repeatCount="indefinite" path="M106 88 L106 162 L504 162" />
+              </circle>
+            ))}
+          </>
         )}
         <text x="72" y="116" fontSize="9.5" fontFamily="monospace" fill="#326ce5">vethA</text>
         <text x="350" y="116" fontSize="9.5" fontFamily="monospace" fill="#45670d">vethB</text>
@@ -329,9 +386,10 @@ const OverlayFsVisual: React.FC = () => {
   );
 };
 
-/* 6. Control Plane Reconciliation Flow */
+/* 6. Control Plane Reconciliation Flow + Auto-Play Loop */
 const ControlPlaneVisual: React.FC = () => {
   const [step, setStep] = useState(0);
+  const [autoPlay, setAutoPlay] = useState(true);
   const steps = [
     { label: '1. kubectl apply', text: 'Bạn gửi YAML Deployment (replicas: 3) tới kube-apiserver; API Server xác thực rồi ghi vào etcd.' },
     { label: '2. Controller', text: 'Deployment/ReplicaSet Controller thấy thực tế 0 < 3 nên tạo 3 đối tượng Pod (chưa có nodeName) qua API Server.' },
@@ -339,15 +397,40 @@ const ControlPlaneVisual: React.FC = () => {
     { label: '4. kubelet', text: 'kubelet trên worker-2 thấy Pod được giao cho mình liền gọi containerd kéo Image và khởi chạy container!' },
   ];
 
+  useEffect(() => {
+    if (!autoPlay) return;
+    const t = window.setInterval(() => setStep((s) => (s + 1) % 4), 2400);
+    return () => window.clearInterval(t);
+  }, [autoPlay]);
+
   return (
     <RgPlate
       title="Vòng lặp Control Plane khi bạn chạy `kubectl apply`"
       caption={steps[step].text}
-      controls={steps.map((s, idx) => (
-        <button key={s.label} type="button" onClick={() => setStep(idx)} className={btnCls(step === idx)}>
-          {s.label}
-        </button>
-      ))}
+      controls={
+        <>
+          <button
+            type="button"
+            onClick={() => setAutoPlay((v) => !v)}
+            className="px-2.5 py-1 rounded text-xs font-bold bg-[#45670d] text-white cursor-pointer"
+          >
+            {autoPlay ? '⏸ Dừng' : '▶ Tự chạy'}
+          </button>
+          {steps.map((s, idx) => (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => {
+                setAutoPlay(false);
+                setStep(idx);
+              }}
+              className={btnCls(step === idx)}
+            >
+              {s.label}
+            </button>
+          ))}
+        </>
+      }
     >
       <svg viewBox="0 0 680 190" className="w-full max-w-[660px]">
         {/* API Server center */}
@@ -373,15 +456,39 @@ const ControlPlaneVisual: React.FC = () => {
 
         {/* Worker Node kubelet */}
         <rect x="520" y="64" width="140" height="58" rx="6" fill={step === 3 ? '#eef7ee' : '#fafafa'} stroke={step === 3 ? '#45670d' : '#2c3e50'} strokeWidth="2.2" />
+        <circle cx="536" cy="80" r="3.2" fill="#45670d" className="rg-led-blink" />
         <text x="590" y="90" textAnchor="middle" fontSize="11.5" fontWeight="700" fill="#2c3e50">Worker kubelet</text>
         <text x="590" y="108" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#45670d">→ containerd</text>
 
-        {/* Connections */}
+        {/* Connections + Real Packet Orbs */}
         <line x1="130" y1="93" x2="252" y2="93" stroke={step === 0 ? '#326ce5' : '#94a3b8'} strokeWidth={step === 0 ? 3 : 1.8} className={step === 0 ? 'rg-flow-dash' : ''} />
+        {step === 0 && (
+          <circle r="4.8" fill="#326ce5" stroke="#ffffff" strokeWidth="1.5">
+            <animateMotion dur="1.1s" repeatCount="indefinite" path="M130 93 L252 93" />
+          </circle>
+        )}
         <line x1="340" y1="122" x2="340" y2="146" stroke="#326ce5" strokeWidth="2.2" />
+        <circle r="3.4" fill="#326ce5" stroke="#ffffff" strokeWidth="1.2">
+          <animateMotion dur="1.2s" repeatCount="indefinite" path="M340 122 L340 146" />
+        </circle>
         <line x1="250" y1="46" x2="300" y2="64" stroke={step === 1 ? '#d97706' : '#94a3b8'} strokeWidth={step === 1 ? 3 : 1.8} className={step === 1 ? 'rg-flow-dash' : ''} />
+        {step === 1 && (
+          <circle r="4.6" fill="#d97706" stroke="#ffffff" strokeWidth="1.5">
+            <animateMotion dur="1.0s" repeatCount="indefinite" path="M250 46 L300 64" />
+          </circle>
+        )}
         <line x1="430" y1="46" x2="380" y2="64" stroke={step === 2 ? '#d97706' : '#94a3b8'} strokeWidth={step === 2 ? 3 : 1.8} className={step === 2 ? 'rg-flow-dash' : ''} />
+        {step === 2 && (
+          <circle r="4.6" fill="#d97706" stroke="#ffffff" strokeWidth="1.5">
+            <animateMotion dur="1.0s" repeatCount="indefinite" path="M430 46 L380 64" />
+          </circle>
+        )}
         <line x1="428" y1="93" x2="520" y2="93" stroke={step === 3 ? '#45670d' : '#94a3b8'} strokeWidth={step === 3 ? 3 : 1.8} className={step === 3 ? 'rg-flow-dash' : ''} />
+        {step === 3 && (
+          <circle r="4.8" fill="#45670d" stroke="#ffffff" strokeWidth="1.5">
+            <animateMotion dur="1.0s" repeatCount="indefinite" path="M428 93 L520 93" />
+          </circle>
+        )}
       </svg>
     </RgPlate>
   );
@@ -495,6 +602,20 @@ const ServiceIngressVisual: React.FC = () => {
         <path d="M302 110 L356 142" stroke={path === '/shop' ? '#326ce5' : '#cbd5e1'} strokeWidth={path === '/shop' ? 2.6 : 1.5} className={path === '/shop' ? 'rg-flow-dash' : ''} />
         <path d="M486 51 L536 51" stroke={path === '/api' ? '#45670d' : '#cbd5e1'} strokeWidth={path === '/api' ? 2.6 : 1.5} className={path === '/api' ? 'rg-flow-dash' : ''} />
         <path d="M486 143 L536 143" stroke={path === '/shop' ? '#45670d' : '#cbd5e1'} strokeWidth={path === '/shop' ? 2.6 : 1.5} className={path === '/shop' ? 'rg-flow-dash' : ''} />
+        {[0, 0.9].map((delay) => (
+          <circle key={`ing-${path}-${delay}`} r="4.6" fill="#326ce5" stroke="#ffffff" strokeWidth="1.5">
+            <animateMotion
+              dur="2.0s"
+              begin={`${delay}s`}
+              repeatCount="indefinite"
+              path={
+                path === '/api'
+                  ? 'M126 97 L166 97 L302 84 L356 52 L486 51 L536 51'
+                  : 'M126 97 L166 97 L302 110 L356 142 L486 143 L536 143'
+              }
+            />
+          </circle>
+        ))}
       </svg>
     </RgPlate>
   );

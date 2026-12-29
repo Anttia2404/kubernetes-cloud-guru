@@ -1,9 +1,14 @@
-import React, { useState } from 'react';
-import { RefreshCw, RotateCcw, TrendingUp } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { RefreshCw, RotateCcw, TrendingUp, Zap, Square } from 'lucide-react';
+import { LiveTelemetryChart } from '../common/LiveTelemetryChart';
 
 export const HpaRollingUpdateLab: React.FC = () => {
   const [rolloutStep, setRolloutStep] = useState(0); // 0..4
   const [trafficRps, setTrafficRps] = useState(400);
+  const [autoSpike, setAutoSpike] = useState(false);
+  const [rpsHistory, setRpsHistory] = useState<number[]>(() => Array(20).fill(4));
+  const [cpuHistory, setCpuHistory] = useState<number[]>(() => Array(20).fill(50));
+  const [podsHistory, setPodsHistory] = useState<number[]>(() => Array(20).fill(2));
   const targetCpuPct = 50;
   const maxPods = 10;
   const minPods = 2;
@@ -29,6 +34,28 @@ export const HpaRollingUpdateLab: React.FC = () => {
   const actualCpuPerPod = Math.round((trafficRps / desiredHpaPods) * 0.25);
   const pdbMinAvailable = Math.ceil(desiredHpaPods * 0.8);
 
+  // Auto flash-sale traffic wave
+  useEffect(() => {
+    if (!autoSpike) return;
+    let phase = 0;
+    const wave = [400, 700, 1100, 1600, 2100, 2400, 2000, 1500, 1000, 600, 400];
+    const t = window.setInterval(() => {
+      phase = (phase + 1) % wave.length;
+      setTrafficRps(wave[phase]);
+    }, 1100);
+    return () => window.clearInterval(t);
+  }, [autoSpike]);
+
+  // Live telemetry sampling
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      setRpsHistory((p) => [...p.slice(1), Math.round(trafficRps / 100)]);
+      setCpuHistory((p) => [...p.slice(1), actualCpuPerPod]);
+      setPodsHistory((p) => [...p.slice(1), desiredHpaPods * 10]);
+    }, 900);
+    return () => window.clearInterval(t);
+  }, [trafficRps, actualCpuPerPod, desiredHpaPods]);
+
   return (
     <div className="rounded border border-[#e5e5e5] dark:border-[#34383f] bg-white dark:bg-[#25282c] overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#eeeeee] dark:border-[#34383f] bg-[#f8f9fa] dark:bg-[#1e2125]">
@@ -40,16 +67,31 @@ export const HpaRollingUpdateLab: React.FC = () => {
             Zero-Downtime Rolling Update &amp; HPA Auto-Scaler
           </h3>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setRolloutStep(0);
-            setTrafficRps(400);
-          }}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold border border-[#dce1e6] dark:border-[#3a3f46] text-[#444444] dark:text-[#d8dce0] hover:border-[#326ce5] cursor-pointer"
-        >
-          <RotateCcw className="w-3.5 h-3.5" /> Reset
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setAutoSpike((v) => !v)}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-bold cursor-pointer transition-colors ${
+              autoSpike
+                ? 'bg-[#212529] text-white'
+                : 'bg-[#326ce5] hover:bg-[#2557c4] text-white'
+            }`}
+          >
+            {autoSpike ? <Square className="w-3 h-3" /> : <Zap className="w-3 h-3" />}
+            {autoSpike ? 'Dừng Flash Sale' : 'Giả lập Flash Sale'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAutoSpike(false);
+              setRolloutStep(0);
+              setTrafficRps(400);
+            }}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-semibold border border-[#dce1e6] dark:border-[#3a3f46] text-[#444444] dark:text-[#d8dce0] hover:border-[#326ce5] cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" /> Reset
+          </button>
+        </div>
       </div>
 
       <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -178,6 +220,19 @@ export const HpaRollingUpdateLab: React.FC = () => {
             Khi drain nâng cấp cluster, PDB (`minAvailable: 80%`) bắt buộc giữ ít nhất <strong>{pdbMinAvailable} Pod</strong> luôn chạy trên 3 Availability Zones.
           </p>
         </div>
+      </div>
+
+      <div className="px-5 pb-5">
+        <LiveTelemetryChart
+          title="HPA Live Telemetry (CPU % · Pods ×10 · Traffic ×100 RPS)"
+          subtitle="Bấm 'Giả lập Flash Sale' để quan sát HPA tự scale Pod theo sóng tải"
+          maxY={100}
+          series={[
+            { id: 'cpu', label: 'CPU/Pod', color: '#d97706', values: cpuHistory, unit: '%' },
+            { id: 'pods', label: 'Pods (×10)', color: '#326ce5', values: podsHistory },
+            { id: 'rps', label: 'RPS (×100)', color: '#45670d', values: rpsHistory },
+          ]}
+        />
       </div>
     </div>
   );
